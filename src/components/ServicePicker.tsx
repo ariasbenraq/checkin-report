@@ -13,13 +13,17 @@ export function ServicePicker({
 	counts,
 	className = "",
 	showCounts = true,
+	labels,
 }: {
 	value: ServiceKey;
 	onChange: (next: ServiceKey) => void;
 	counts?: Counts;          // ej: { SUN_8A: 12, SUN_10A: 9, SUN_12P: 0 }
 	className?: string;
 	showCounts?: boolean;
+	labels?: Partial<Record<ServiceKey, string>>; // reemplaza la etiqueta de horario por defecto
 }) {
+	const labelFor = (k: ServiceKey) => labels?.[k] ?? getServiceLabel(k);
+
 	const options: { key: ServiceKey; short: string }[] = [
 		{ key: "SUN_8A", short: "1er Servicio" },
 		{ key: "SUN_10A", short: "2do Servicio" },
@@ -62,7 +66,7 @@ export function ServicePicker({
 				>
 					{options.map(({ key, short }) => (
 						<option key={key} value={key} disabled={getDisabled(key)}>
-							{short} — {getServiceLabel(key)}
+							{short} — {labelFor(key)}
 							{showCounts && typeof counts?.[key] === "number" ? ` (${counts?.[key]})` : ""}
 						</option>
 					))}
@@ -106,9 +110,9 @@ export function ServicePicker({
 										"inline-flex items-center rounded-full px-2 py-0.5 text-[11px] border",
 										selected ? "border-white/50" : "border-gray-300 text-gray-600",
 									].join(" ")}
-									title={getServiceLabel(key)}
+									title={labelFor(key)}
 								>
-									{getServiceLabel(key).replace(/^Domingo\s/, "")}
+									{labelFor(key).replace(/^Domingo\s/, "")}
 								</span>
 							</label>
 						);

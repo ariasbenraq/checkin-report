@@ -114,6 +114,12 @@ function getServiceTimes(): ServiceTimeConfig[] {
             afterViosMinutes: t(4, 0, 'p'),
         },
         {
+            key: 'SUN_5P', // Noche CDV también puede iniciar a las 6pm
+            heading: 'Sunday 6:00p',
+            total: { fromMinutes: t(5, 0, 'p'), toMinutes: t(6, 0, 'p') },
+            afterViosMinutes: t(5, 0, 'p'),
+        },
+        {
             key: 'SUN_8P',
             heading: 'Sunday 8:00p',
             total: { fromMinutes: t(7, 15, 'p'), toMinutes: t(8, 0, 'p') },

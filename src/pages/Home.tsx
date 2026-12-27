@@ -24,7 +24,7 @@ export default function Home() {
                 <div className="mt-1 rounded bg-gray-100 p-2 text-sm">
                   Verano: Sunday 8:00a / 10:00a / 12:00p<br/>
                   Invierno: Sunday 9:00a / 11:00a / 1:00p<br/>
-                  Grouped by Time: Sunday 6:00p
+                  Noche CDV: Sunday 5:00p o 6:00p
                 </div>
               </li>
               <li>Incluye a <strong>Voluntarios</strong> (y áreas).</li>
@@ -57,7 +57,7 @@ export default function Home() {
                 <br />
                 Invierno: 9:00a → &gt; 8:30am &nbsp;|&nbsp; 11:00a → &gt; 10:30am &nbsp;|&nbsp; 1:00p → &gt; 12:30pm
                 <br />
-                NochesCDV → &gt; 5:30pm
+                NochesCDV: 5:00p → &gt; 4:00pm &nbsp;|&nbsp; 6:00p → &gt; 5:00pm
               </div>
           </li>
         </ul>

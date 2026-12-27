@@ -4,7 +4,7 @@ const SERVICE_LABELS: Record<ServiceKey, string> = {
   SUN_8A: 'Domingo 8:00 a.m.',
   SUN_10A: 'Domingo 10:00 a.m.',
   SUN_12P: 'Domingo 12:00 p.m.',
-  SUN_5P: 'Domingo 5:00 p.m.',
+  SUN_5P: 'Domingo 5:00 p.m.', // por defecto; la UI muestra 6:00 p.m. si el PDF lo indica
   SUN_8P: 'Domingo 8:00 p.m.',
 };
 

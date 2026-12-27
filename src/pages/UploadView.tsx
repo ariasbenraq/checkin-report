@@ -8,9 +8,11 @@ import {
   detectServiceHeadings,
   type DetectedService,
   type TimesBySection,
+  type ViosOverrides,
 } from "../utils/pdfParser";
 import {
   getLateLabel,
+  getServiceLabel,
   type ServiceKey,
 } from "../features/checkins/constants";
 import { ServicePicker } from "../components/ServicePicker";
@@ -60,6 +62,18 @@ function formatDetectedHeading(heading: string): string {
   return `Domingo ${m[1]} ${ap}`;
 }
 
+// Noche CDV puede iniciar a las 5pm o 6pm; el corte VIOS es 1 hora antes del inicio
+const NOCHE_START_OPTIONS = [17 * 60, 18 * 60];
+const NOCHE_VIOS_BEFORE_START = 60;
+
+// Cortes VIOS manuales que se envían al parser ("" = automático según el PDF)
+function buildViosOverrides(nocheStart: string, puntoVios: string): ViosOverrides {
+  const overrides: ViosOverrides = {};
+  if (nocheStart) overrides.SUN_5P = parseTimeToMinutes(nocheStart) - NOCHE_VIOS_BEFORE_START;
+  if (puntoVios) overrides.SUN_8P = parseTimeToMinutes(puntoVios);
+  return overrides;
+}
+
 // Opciones del combo para el corte VIOS manual de Punto ("" = automático por encabezado)
 const VIOS_OPTIONS: { value: string; label: string }[] = [
   { value: "", label: "Auto (por defecto)" },
@@ -85,6 +99,32 @@ export default function UploadView() {
   const [draftVios, setDraftVios] = useState<string>(appliedVios);
   // Horas de llegada extraídas del PDF (se parsea UNA vez; el corte se recalcula sin reprocesar)
   const [rawTimes, setRawTimes] = useState<TimesBySection | null>(null);
+
+  // Hora de inicio manual para Noche CDV: "" = automático (la que indique el PDF)
+  const [nocheStartRaw, setNocheStart] = useLocalStorage<string | null>("checkin:startNoche", "");
+  const nocheStart = nocheStartRaw ?? "";
+
+  // Horarios de Noche CDV detectados en el PDF (Sunday 5:00p y/o 6:00p)
+  const detectedNoche = useMemo<DetectedService[]>(() => {
+    if (!extractedText) return [];
+    return detectServiceHeadings(extractedText).filter((s) => s.key === "SUN_5P");
+  }, [extractedText]);
+
+  const nocheLabel = useMemo(() => {
+    if (nocheStart) return `Domingo ${minutesToLabel(parseTimeToMinutes(nocheStart)).replace("PM", "p.m.")}`;
+    if (detectedNoche.length) {
+      return detectedNoche.map((s) => formatDetectedHeading(s.heading)).join(" / ");
+    }
+    return getServiceLabel("SUN_5P");
+  }, [nocheStart, detectedNoche]);
+
+  const nocheLateLabel = useMemo(() => {
+    const cutoffs = nocheStart
+      ? [parseTimeToMinutes(nocheStart) - NOCHE_VIOS_BEFORE_START]
+      : detectedNoche.map((s) => s.afterViosMinutes);
+    if (!cutoffs.length) return getLateLabel("SUN_5P");
+    return `Llegaron después de ${cutoffs.map(minutesToLateLabel).join(" / ")}`;
+  }, [nocheStart, detectedNoche]);
 
   // Servicio Punto detectado en el PDF (7:00p o 8:00p)
   const detectedPunto = useMemo<DetectedService | null>(() => {
@@ -113,6 +153,7 @@ export default function UploadView() {
     setSelected("SUN_8A");
     setExtractedText("");
     setRawTimes(null);
+    setNocheStart("");
     setDraftVios(appliedVios);
     setMessage(null);
     toast.success("Tabla limpiada");
@@ -125,10 +166,7 @@ export default function UploadView() {
     const times = extractArrivalTimes(extractedText);
     setRawTimes(times);
 
-    const all = computeResumen(
-      times,
-      appliedVios ? { SUN_8P: parseTimeToMinutes(appliedVios) } : undefined
-    );
+    const all = computeResumen(times, buildViosOverrides(nocheStart, appliedVios));
     setByService(all);
 
     if (getVolunteerCount(all.SUN_8A) > 0) setSelected("SUN_8A");
@@ -151,13 +189,20 @@ export default function UploadView() {
   const handleApplyVios = () => {
     setAppliedVios(draftVios);
     if (rawTimes) {
-      const updated = computeResumen(
-        rawTimes,
-        draftVios ? { SUN_8P: parseTimeToMinutes(draftVios) } : undefined
-      );
+      const updated = computeResumen(rawTimes, buildViosOverrides(nocheStart, draftVios));
       setByService((prev) => ({ ...prev, SUN_8P: updated.SUN_8P }));
     }
     toast.success("Corte VIOS actualizado");
+  };
+
+  // Cambia la hora de inicio de Noche CDV y recalcula solo ese servicio
+  const handleNocheStartChange = (value: string) => {
+    setNocheStart(value);
+    if (rawTimes) {
+      const updated = computeResumen(rawTimes, buildViosOverrides(value, appliedVios));
+      setByService((prev) => ({ ...prev, SUN_5P: updated.SUN_5P }));
+    }
+    toast.success("Horario Noche CDV actualizado");
   };
 
   // datos para la tabla
@@ -180,12 +225,14 @@ export default function UploadView() {
     function onPdfExtracted(e: any) {
       const { text } = e.detail || {};
       if (text) {
+        // Un PDF distinto vuelve a detectar la hora de Noche CDV
+        if (text !== extractedText) setNocheStart("");
         handleExtracted(text);
       }
     }
     window.addEventListener("pdf:extracted", onPdfExtracted as EventListener);
     return () => window.removeEventListener("pdf:extracted", onPdfExtracted as EventListener);
-  }, []);
+  }, [extractedText]);
 
   return (
     <div className="flex flex-col lg:flex-row gap-6 items-stretch w-full">
@@ -198,9 +245,36 @@ export default function UploadView() {
             value={selected}
             onChange={setSelected}
             counts={counts}
+            labels={{ SUN_5P: nocheLabel }}
             className="justify-center"
           />
           </div>
+
+          {selected === "SUN_5P" && (
+            <div className="mb-4 flex flex-wrap items-center justify-center gap-3 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5">
+              <label htmlFor="noche-start" className="text-sm font-medium text-indigo-900">
+                Hora Noche CDV
+              </label>
+              <select
+                id="noche-start"
+                value={nocheStart}
+                onChange={(e) => handleNocheStartChange(e.target.value)}
+                className="rounded-lg border border-indigo-300 bg-white px-2 py-1 text-sm text-indigo-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              >
+                <option value="">Auto (según el PDF)</option>
+                {NOCHE_START_OPTIONS.map((m) => (
+                  <option key={m} value={toHHMM(m)}>
+                    {minutesToLabel(m)}
+                  </option>
+                ))}
+              </select>
+              {detectedNoche.length > 0 && (
+                <span className="text-xs text-indigo-700">
+                  Servicio detectado: {detectedNoche.map((s) => formatDetectedHeading(s.heading)).join(" / ")}
+                </span>
+              )}
+            </div>
+          )}
 
           {selected === "SUN_8P" && (
             <div className="mb-4 flex flex-wrap items-center justify-center gap-3 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5">
@@ -241,7 +315,13 @@ export default function UploadView() {
 
           <TableResumen
             data={data}
-            lateLabel={selected === "SUN_8P" ? puntoLateLabel : getLateLabel(selected)}
+            lateLabel={
+              selected === "SUN_8P"
+                ? puntoLateLabel
+                : selected === "SUN_5P"
+                  ? nocheLateLabel
+                  : getLateLabel(selected)
+            }
             onClear={handleClear}
           />
         </div>
