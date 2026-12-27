@@ -62,14 +62,17 @@ function formatDetectedHeading(heading: string): string {
   return `Domingo ${m[1]} ${ap}`;
 }
 
-// Noche CDV puede iniciar a las 5pm o 6pm; el corte VIOS es 1 hora antes del inicio
-const NOCHE_START_OPTIONS = [17 * 60, 18 * 60];
-const NOCHE_VIOS_BEFORE_START = 60;
+// Noche CDV puede iniciar a las 5pm o 6pm, cada horario con su corte VIOS
+const NOCHE_VIOS_BY_START: Record<number, number> = {
+  [17 * 60]: 16 * 60, // 5:00pm -> corte 4:00pm
+  [18 * 60]: 17 * 60 + 30, // 6:00pm -> corte 5:30pm
+};
+const NOCHE_START_OPTIONS = Object.keys(NOCHE_VIOS_BY_START).map(Number);
 
 // Cortes VIOS manuales que se envían al parser ("" = automático según el PDF)
 function buildViosOverrides(nocheStart: string, puntoVios: string): ViosOverrides {
   const overrides: ViosOverrides = {};
-  if (nocheStart) overrides.SUN_5P = parseTimeToMinutes(nocheStart) - NOCHE_VIOS_BEFORE_START;
+  if (nocheStart) overrides.SUN_5P = NOCHE_VIOS_BY_START[parseTimeToMinutes(nocheStart)];
   if (puntoVios) overrides.SUN_8P = parseTimeToMinutes(puntoVios);
   return overrides;
 }
@@ -120,7 +123,7 @@ export default function UploadView() {
 
   const nocheLateLabel = useMemo(() => {
     const cutoffs = nocheStart
-      ? [parseTimeToMinutes(nocheStart) - NOCHE_VIOS_BEFORE_START]
+      ? [NOCHE_VIOS_BY_START[parseTimeToMinutes(nocheStart)]]
       : detectedNoche.map((s) => s.afterViosMinutes);
     if (!cutoffs.length) return getLateLabel("SUN_5P");
     return `Llegaron después de ${cutoffs.map(minutesToLateLabel).join(" / ")}`;

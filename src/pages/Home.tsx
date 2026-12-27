@@ -57,7 +57,7 @@ export default function Home() {
                 <br />
                 Invierno: 9:00a → &gt; 8:30am &nbsp;|&nbsp; 11:00a → &gt; 10:30am &nbsp;|&nbsp; 1:00p → &gt; 12:30pm
                 <br />
-                NochesCDV: 5:00p → &gt; 4:00pm &nbsp;|&nbsp; 6:00p → &gt; 5:00pm
+                NochesCDV: 5:00p → &gt; 4:00pm &nbsp;|&nbsp; 6:00p → &gt; 5:30pm
               </div>
           </li>
         </ul>
